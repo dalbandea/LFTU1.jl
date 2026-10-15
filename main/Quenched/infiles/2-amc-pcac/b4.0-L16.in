@@ -1,0 +1,13 @@
+["Ensemble"]
+file = "/home/dalbandea/11-Schwinger-clover/results/Quenched/1-amc-ensembles/Qsim-b4.0-L16_D2026-10-15-06-55-41.66/0-r0/Qsim-b4.0-L16_D2026-10-15-06-55-41.66-r000.bdio"
+start = 1
+nconf = 2000
+
+["Valence"]
+csw = [0.0, 1.0]
+# am0 = am_c(guess) + Delta/sqrt(beta), Delta = 0.2..0.5; am_c(guess) = -0.32/beta (Wilson), -0.16/beta (clover)
+masses = [[0.02, 0.07, 0.12, 0.17], [0.06, 0.11, 0.16, 0.21]]
+
+["Output"]
+dir = "/home/dalbandea/11-Schwinger-clover/results/Quenched/1-amc-ensembles/Qsim-b4.0-L16_D2026-10-15-06-55-41.66/0-r0/pcac"
+blas_threads = 4
