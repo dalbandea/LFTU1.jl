@@ -11,6 +11,8 @@ ntherm = 1000
 ntraj = 2000      # saved configurations
 discard = 9       # trajectories between saved configurations
 integrator = "OMF4"
+windings = 1
+Lw = 31     # largest winding that does not overlap itself (L-1)
 
 ["Working directory"]
 wdir = "/home/dalbandea/11-Schwinger-clover/results/Quenched/1-amc-ensembles"
