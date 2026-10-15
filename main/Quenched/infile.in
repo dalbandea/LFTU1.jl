@@ -1,0 +1,23 @@
+["Model params"]
+beta = 4.0
+L = 16
+# T = 16          # optional, time extent (default L)
+BC = 'PeriodicBC'
+device = "CPU"
+
+["HMC params"]
+tau = 1.0
+nsteps = 4
+ntherm = 1000
+ntraj = 2000      # saved configurations
+discard = 9       # trajectories between saved configurations
+integrator = "OMF4"
+# windings = 0    # optional, winding steps per trajectory (default 0)
+# Lw = 3
+
+["Working directory"]
+wdir = "results/Quenched"
+replica = 0
+# savename = "ensemble1"   # optional: flat layout, wdir/savename.bdio (replica is then ignored)
+continue = false
+cntfile = ""
