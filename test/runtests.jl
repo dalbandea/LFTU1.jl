@@ -36,6 +36,10 @@ get_field(u1ws::LFTU1.U1) = u1ws.U
             include("u1clovertests.jl")
         end
 
+        @testset verbose = true "U1 exact winding" begin
+            include("u1windingtests.jl")
+        end
+
         include("lftsamplingtests.jl")
 
         @testset verbose = true "U1 I/O" begin

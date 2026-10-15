@@ -82,13 +82,39 @@ function winding_step!(Lw::Int64, U1ws::U1, samplerws::AbstractHMC)
 end
 
 
-function sample!(U1ws::U1, samplerws::AbstractHMC; N_windings = 0, Lw = 0)
+# ln of the exact fermion weight: det(D†D) = |det γ₅D|² for Nf = 2 degenerate flavours, and
+# |det γ₅D_j| = det(D_j†D_j)^{1/2} per flavour for U1Nf (the RHMC samples its rational approximation)
+fermion_logdet(U1ws::U1Nf2) = 2 * logabsdet_g5D(U1ws, U1ws.params.am0)
+fermion_logdet(U1ws::U1Nf) = sum(logabsdet_g5D(U1ws, m) for m in U1ws.params.am0)
+fermion_logdet(U1ws::U1Quenched) = 0.0
+export fermion_logdet
+
+"""
+    winding_step_exact!(Lw, U1ws, samplerws)
+
+Winding step accepted with the exact action, S_g - ln det(D†D), from sparse LU factorizations
+of γ₅D on the current and the proposed configuration, instead of a pseudofermion estimate. It
+is a Metropolis step with the exact target weight, so no pseudofermions are involved. With
+several winding steps in a row, the value for the current configuration could be carried over
+from the previous step; with one per trajectory it has to be recomputed anyway.
+"""
+function winding_step_exact!(Lw::Int64, U1ws::U1, samplerws::AbstractHMC)
+    ws_cp = deepcopy(U1ws)
+    sini = gauge_action(U1ws) - fermion_logdet(U1ws)
+    winding!(Lw, U1ws, sign = rand() > 0.5 ? 1 : -1)
+    sfin = gauge_action(U1ws) - fermion_logdet(U1ws)
+    return LFTSampling.metropolis_accept_reject!(U1ws, ws_cp, sfin - sini)
+end
+export winding_step_exact!
+
+function sample!(U1ws::U1, samplerws::AbstractHMC; N_windings = 0, Lw = 0, exact_winding = false)
     @info("- HMC step")
     hmc!(U1ws, samplerws)
-    @info("- $N_windings winding steps")
+    @info("- $N_windings winding steps" * (exact_winding ? " (exact determinant)" : ""))
     acc = 0
     for i in 1:N_windings
-        acc += winding_step!(Lw, U1ws, samplerws)
+        acc += exact_winding ? winding_step_exact!(Lw, U1ws, samplerws) :
+                               winding_step!(Lw, U1ws, samplerws)
     end
     return acc
 end

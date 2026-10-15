@@ -89,6 +89,41 @@ function U1gamm5Dw_dispatch!(so, U, si, am0, U1ws)
     return nothing
 end
 
+# Sparse matrix of γ₅D at mass am0, with the (x, t, spin) column-major ordering of the fields. The
+# column of a unit vector at site y is nonzero only at y and its four neighbours, so each column is
+# filled by calling g5D_site! at those 5 sites: O(V), with the same expressions as the operator
+# (clover term included).
+function g5D_sparse(U1ws::Union{U1Nf,U1Quenched,U1Nf2}, am0)
+    L, T = U1ws.params.iL
+    V = 2L*T
+    U = Array(U1ws.U)
+    csw = clover_csw(U1ws.params)
+    si = zeros(eltype(U), L, T, 2)
+    so = similar(si)
+    lin(x1, x2, s) = x1 + L*(x2-1) + L*T*(s-1)
+    I, J, X = Int[], Int[], eltype(si)[]
+    for sp in 1:2, y2 in 1:T, y1 in 1:L
+        si[y1,y2,sp] = 1
+        sites = unique(((y1, y2), (mod1(y1+1, L), y2), (mod1(y1-1, L), y2),
+                        (y1, mod1(y2+1, T)), (y1, mod1(y2-1, T))))
+        for (x1, x2) in sites
+            g5D_site!(so, U, si, am0, csw, x1, x2, mod1(x1+1, L), mod1(x2+1, T),
+                      mod1(x1-1, L), mod1(x2-1, T))
+            for s in 1:2
+                iszero(so[x1,x2,s]) && continue
+                push!(I, lin(x1, x2, s)); push!(J, lin(y1, y2, sp)); push!(X, so[x1,x2,s])
+            end
+        end
+        si[y1,y2,sp] = 0
+    end
+    return SparseArrays.sparse(I, J, X, V, V)
+end
+export g5D_sparse
+
+# ln|det γ₅D| at mass am0, from a sparse LU (UMFPACK)
+logabsdet_g5D(U1ws, am0) = LinearAlgebra.logabsdet(LinearAlgebra.lu(g5D_sparse(U1ws, am0)))[1]
+export logabsdet_g5D
+
 function gamm5Dw!(so, si, U1ws::U1Nf2)
     U1gamm5Dw_dispatch!(so, U1ws.U, si, U1ws.params.am0, U1ws)
     return nothing
