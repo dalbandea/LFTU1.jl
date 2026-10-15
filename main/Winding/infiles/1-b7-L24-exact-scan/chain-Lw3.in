@@ -1,0 +1,13 @@
+["Ensemble"]
+file = "/home/dalbandea/11-Schwinger-clover/data/Nf2sim-b7.0-L24-m0.0_D2025-02-25-17-51-24.274-r000.bdio"
+seed = 11
+
+["Chains"]
+Lw = [3]
+ntraj = 1000
+tau = 1.0
+nsteps = 5
+start_config = 25000
+
+["Output"]
+dir = "/home/dalbandea/11-Schwinger-clover/results/Winding/1-b7-L24-exact-scan"
