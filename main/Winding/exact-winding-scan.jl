@@ -33,8 +33,9 @@ if haskey(pdata, "Static")
     stats = Dict(Lw => NamedTuple[] for Lw in Lws)
     tmp = deepcopy(model)
     t0 = time()
-    for i in use
-        LFTSampling.read_cnfg_n(fb, i, model)
+    # read_cnfg_n(fb, n, ...) skips n configurations from the current position, so read sequentially
+    for i in 1:maximum(use)
+        read_next_cnfg(fb, model); i in use || continue
         Sg0 = gauge_action(model); F0 = fermion_logdet(model)
         for Lw in Lws, k in 1:nwind
             tmp.U .= model.U
@@ -57,6 +58,8 @@ end
 if haskey(pdata, "Chains")
     p = pdata["Chains"]
     ntraj = p["ntraj"]
+    close(fb)                    # reopen: read_cnfg_n counts from the current position
+    fb, model = read_cnfg_info(ensfile, U1Nf2)
     LFTSampling.read_cnfg_n(fb, p["start_config"], model)
     start = deepcopy(model)
     @printf("\nChains: %d trajectories, HMC OMF4(%.1f, %d) + 1 exact winding per trajectory, from configuration %d\n",
