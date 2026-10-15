@@ -1,0 +1,19 @@
+["Model params"]
+beta = 16.0
+L = 32
+BC = 'PeriodicBC'
+device = "CPU"
+
+["HMC params"]
+tau = 1.0
+nsteps = 8
+ntherm = 1000
+ntraj = 2000      # saved configurations
+discard = 9       # trajectories between saved configurations
+integrator = "OMF4"
+
+["Working directory"]
+wdir = "/home/dalbandea/11-Schwinger-clover/results/Quenched/1-amc-ensembles"
+replica = 0
+continue = false
+cntfile = ""
