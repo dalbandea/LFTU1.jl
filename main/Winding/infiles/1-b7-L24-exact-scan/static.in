@@ -8,6 +8,7 @@ nwind = 10        # random windings per configuration and Lw
 nconf = 40        # configurations, evenly spaced in [first, last] (as LearningWindings.jl main/3)
 first = 2001
 last = 25000
+raw = "static-dS.txt"   # every (configuration, Lw, dSg, dSf)
 
 ["Output"]
 dir = "/home/dalbandea/11-Schwinger-clover/results/Winding/1-b7-L24-exact-scan"

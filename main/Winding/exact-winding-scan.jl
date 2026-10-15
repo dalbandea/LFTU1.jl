@@ -5,6 +5,8 @@
 # Infile sections (each of Static and Chains is optional):
 # - ["Static"]: on nconf configurations evenly spaced in [first, last], nwind random windings
 #   (position and sign) per configuration and Lw; mean ΔS and acceptance <min(1, e^{-ΔS})>.
+#   With "raw" (a file name) in the section, every (configuration, Lw, ΔS_g, ΔS_f) is also
+#   written there, in the output directory.
 # - ["Chains"]: for each Lw, a Markov chain of ntraj trajectories, HMC + one exact winding step
 #   per trajectory, started from configuration start_config; acceptance rate and changes of Q.
 #
@@ -32,6 +34,8 @@ if haskey(pdata, "Static")
     use = round.(Int, range(p["first"], p["last"], length = p["nconf"]))
     stats = Dict(Lw => NamedTuple[] for Lw in Lws)
     tmp = deepcopy(model)
+    rawio = haskey(p, "raw") ? open(joinpath(pdata["Output"]["dir"], p["raw"]), "w") : nothing
+    rawio === nothing || println(rawio, "# config Lw dSg dSf")
     t0 = time()
     # read_cnfg_n(fb, n, ...) skips n configurations from the current position, so read sequentially
     for i in 1:maximum(use)
@@ -43,8 +47,10 @@ if haskey(pdata, "Static")
             dSg = gauge_action(tmp) - Sg0
             dSf = -(fermion_logdet(tmp) - F0)
             push!(stats[Lw], (; dSg, dSf, dS = dSg + dSf))
+            rawio === nothing || println(rawio, i, " ", Lw, " ", dSg, " ", dSf)
         end
     end
+    rawio === nothing || close(rawio)
     @printf("\nStatic: %d configurations x %d windings per Lw (%.0f s)\n", length(use), nwind, time() - t0)
     @printf("%4s %10s %10s %10s %14s %10s\n", "Lw", "<ΔS_g>", "<ΔS_f>", "<ΔS>", "<min(1,e^-ΔS)>", "P(ΔS<0)")
     for Lw in Lws
