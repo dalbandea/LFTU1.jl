@@ -67,6 +67,13 @@ function create_simulation_directory(wdir::String, u1ws::U1Nf2; replica::Int64 =
     return configfile
 end
 
+# Average plaquette <Re P>, from the gauge action S = beta Σ (1 - Re P).
+function plaquette(u1ws::U1Nf2)
+    L, T = u1ws.params.iL
+    nplaq = u1ws.params.BC == OpenBC ? (L-1)*(T-1) : L*T
+    return 1 - gauge_action(u1ws) / (u1ws.params.beta * nplaq)
+end
+
 # Read model parameters
 
 beta = pdata["Model params"]["beta"]
@@ -86,6 +93,7 @@ discard = pdata["HMC params"]["discard"]
 integrator = eval(Meta.parse(pdata["HMC params"]["integrator"]))
 N_windings = get(pdata["HMC params"], "windings", 0)  # optional: no winding steps by default
 Lw = get(pdata["HMC params"], "Lw", 0)
+exact_winding = get(pdata["HMC params"], "exact_winding", false)  # optional: exact determinant in the winding step
 
 # Working directory
 
@@ -132,6 +140,7 @@ global_logger(logger)
 @info "U(1) NF=2 SIMULATION" model.params smplr
 @info "Number of windings: $N_windings" 
 @info "Winding size: $Lw" 
+@info "Exact-determinant winding: $exact_winding"
 
 if cntinue == true
     @info "Skipping thermalization"
@@ -139,7 +148,8 @@ else
     @info "Starting thermalization"
     for i in 1:ntherm
         @info "THERM STEP $i"
-        @time sample!(model, samplerws, N_windings = N_windings, Lw = Lw)
+        @time sample!(model, samplerws, N_windings = N_windings, Lw = Lw,
+                      exact_winding = exact_winding)
         flush(logio)
     end
 end
@@ -152,11 +162,15 @@ end
 
 @time for i in (ncfgs+1):(ncfgs+ntraj)
     @info "TRAJECTORY $i"
+    nacc = 0
     for j in 1:discard
-        @time sample!(model, samplerws, N_windings = N_windings, Lw = Lw)
+        @time nacc += sample!(model, samplerws, N_windings = N_windings, Lw = Lw,
+                              exact_winding = exact_winding)
     end
-    @time sample!(model, samplerws, N_windings = N_windings, Lw = Lw)
+    @time nacc += sample!(model, samplerws, N_windings = N_windings, Lw = Lw,
+                          exact_winding = exact_winding)
     save_cnfg(configfile, model)
+    @info "MEAS $i plaquette = $(plaquette(model)) Q = $(top_charge(model)) windings accepted = $nacc / $((discard+1)*N_windings)"
     flush(logio)
 end
 
