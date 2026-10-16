@@ -1,0 +1,22 @@
+["Ensemble"]
+file = "/path/to/Nf2sim-b7.0-L24-m0.0534_D2026-10-16-12-04-52.170-r000.bdio"
+type = "U1Nf2"      # optional (default U1Nf2); or "U1Quenched", which needs ["Valence"]
+
+["Configurations"]  # optional
+start = 1           # first configuration in the file (1-based, default 1)
+end = -1            # last one, inclusive (default -1: up to the last)
+stride = 1          # default 1
+
+# ["Valence"]       # optional for U1Nf2: default csw and am0 of the sea
+# csw = [0.0, 1.0]
+# masses = [[0.02, 0.05], [0.03, 0.06]]   # one list per csw
+
+["Correlators"]
+source = ["G5"]
+sink = ["G5", "G2G5"]           # PP and A0 P, for the PCAC mass
+pairs = "all"                   # every sink with every source; "diagonal": i-th sink with i-th source
+loops = ["Id", "G1", "G2", "G5"]
+
+["Output"]          # optional
+# dir = "..."       # default <ensemble dir>/2pt/c<start>-<end>
+blas_threads = 1
