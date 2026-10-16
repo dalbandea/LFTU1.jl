@@ -102,6 +102,8 @@ export U1PionCorrelator, U1PCACCorrelator, invert_sources!
 
 include("U1correlators.jl")
 
+include("U1twopt.jl")
+
 # to_device(::CUDAKernels.CUDADevice, x) = CUDA.CuArray(x)
 # to_device(::ROCKernels.ROCDevice, x) = AMDGPU.ROCArray(x)
 to_device(::KernelAbstractions.CPU, x) = x

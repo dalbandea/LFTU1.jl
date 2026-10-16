@@ -40,6 +40,10 @@ get_field(u1ws::LFTU1.U1) = u1ws.U
             include("u1windingtests.jl")
         end
 
+        @testset verbose = true "U1 two-point functions" begin
+            include("u1twopttests.jl")
+        end
+
         include("lftsamplingtests.jl")
 
         @testset verbose = true "U1 I/O" begin
