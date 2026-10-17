@@ -17,6 +17,7 @@ integrator = "OMF4"
 windings = 100   # optional (default 0)
 Lw = 3
 # exact_winding = true   # optional: exact determinant in the winding step (default false)
+# exponential_steps = true   # optional: number of MD steps per trajectory exponentially distributed, mean nsteps (default false)
 
 ["Working directory"]
 wdir = "/home/david/git/dalbandea/phd/codes/6-LFTs/LFTModels/LFTU1.jl/results/3-Windings/1-Checks/1-U1Nf2/"

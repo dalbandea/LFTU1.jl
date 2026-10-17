@@ -92,6 +92,7 @@ integrator = eval(Meta.parse(pdata["HMC params"]["integrator"]))
 N_windings = get(pdata["HMC params"], "windings", 0)  # optional: no winding steps by default
 Lw = get(pdata["HMC params"], "Lw", 0)
 exact_winding = get(pdata["HMC params"], "exact_winding", false)  # optional: exact determinant in the winding step
+exponential_steps = get(pdata["HMC params"], "exponential_steps", false)  # optional: exponentially distributed MD steps
 
 # Working directory
 
@@ -113,7 +114,7 @@ model = U1Nf2(
              )
 
 randomize!(model)
-smplr = HMC(integrator = integrator(tau, nsteps))
+smplr = HMC(integrator = integrator(tau, nsteps; exponential = exponential_steps))
 samplerws = LFTSampling.sampler(model, smplr)
 
 if cntinue == true
@@ -139,6 +140,7 @@ global_logger(logger)
 @info "Number of windings: $N_windings" 
 @info "Winding size: $Lw" 
 @info "Exact-determinant winding: $exact_winding"
+@info "Exponentially distributed number of MD steps (mean nsteps): $exponential_steps"
 
 if cntinue == true
     @info "Skipping thermalization"
