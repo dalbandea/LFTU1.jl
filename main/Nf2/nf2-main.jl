@@ -65,6 +65,15 @@ function create_simulation_directory(wdir::String, u1ws::U1Nf2; replica::Int64 =
     return configfile
 end
 
+# A STOP file next to the configurations, found after a trajectory, ends the run cleanly (the file
+# is removed, so that a run continued later does not stop again).
+function stop_requested(stopfile, when)
+    isfile(stopfile) || return false
+    rm(stopfile)
+    @info "STOP file found $when: stopping"
+    return true
+end
+
 # Average plaquette <Re P>, from the gauge action S = beta Σ (1 - Re P).
 function plaquette(u1ws::U1Nf2)
     L, T = u1ws.params.iL
@@ -132,6 +141,16 @@ end
 
 logfile = savename === nothing ? joinpath(dirname(configfile), "log.txt") :
                                  joinpath(wdir, savename*"_log.txt")
+
+# RUNNING (host, PID, start time) exists while the program runs and is removed only at a clean end:
+# left behind, the run crashed or was killed. A second process on the same configurations refuses
+# to start.
+statprefix = savename === nothing ? joinpath(dirname(configfile), "") : joinpath(wdir, savename*"_")
+runfile, stopfile = statprefix*"RUNNING", statprefix*"STOP"
+isfile(runfile) && error("$runfile exists: another process on these configurations? " *
+                         "If it crashed, remove the file and continue.")
+write(runfile, "$(gethostname()) $(getpid()) $(Dates.now())\n")
+stop = Ref(false)
 logio = open(logfile, "a+")
 logger = SimpleLogger(logio)
 global_logger(logger)
@@ -151,6 +170,8 @@ else
         @time sample!(model, samplerws, N_windings = N_windings, Lw = Lw,
                       exact_winding = exact_winding)
         flush(logio)
+        stop[] = stop_requested(stopfile, "after thermalization step $i (no configuration saved)")
+        stop[] && break
     end
 end
 
@@ -161,6 +182,7 @@ else
 end
 
 @time for i in (ncfgs+1):(ncfgs+ntraj)
+    stop[] && break
     @info "TRAJECTORY $i"
     nacc = 0
     for j in 1:discard
@@ -172,8 +194,10 @@ end
     save_cnfg(configfile, model)
     @info "MEAS $i plaquette = $(plaquette(model)) Q = $(top_charge(model)) windings accepted = $nacc / $((discard+1)*N_windings)"
     flush(logio)
+    stop[] = stop_requested(stopfile, "after trajectory $i")
 end
 
 @info "Simulation finished succesfully"
 flush(logio)
 close(logio)
+rm(runfile)
