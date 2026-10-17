@@ -52,7 +52,7 @@ function random_source(t0, corrws, u1ws::U1Nf)
     S0[:,t0,:] .= randn(ComplexF64, lp.iL[1],2)
     for ifl in 1:2
         ## Solve g5D R = S0 for S for Flavor ifl
-        iter = LFTU1.invert!(S, LFTU1.gamm5Dw_sqr_msq_am0!(u1ws.params.am0[ifl]), S0, u1ws.sws, u1ws)
+        iter = invert_cached!(S, LFTU1.gamm5Dw_sqr_msq_am0!(u1ws.params.am0[ifl]), S0, u1ws)
         gamm5Dw!(R[ifl], S, u1ws.params.am0[ifl], u1ws)
     end
     return nothing
@@ -78,7 +78,7 @@ function random_source(t0, corrws, masses, u1ws::U1Nf2)
     S0[:,t0,:] .= randn(ComplexF64, lp.iL[1],2)
     for ifl in 1:2
         ## Solve g5D R = S0 for S for Flavor ifl
-        iter = LFTU1.invert!(S, LFTU1.gamm5Dw_sqr_msq_am0!(masses[ifl]), S0, u1ws.sws, u1ws)
+        iter = invert_cached!(S, LFTU1.gamm5Dw_sqr_msq_am0!(masses[ifl]), S0, u1ws)
         gamm5Dw!(R[ifl], S, masses[ifl], u1ws)
     end
     return nothing

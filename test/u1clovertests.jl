@@ -99,4 +99,29 @@ let
             @test isapprox(zero(model.PRC), ΔF, atol = 1e-5)
         end
     end
+
+    # invert_cached! computes (csw/2) F̂ once per solve: the same bits as the on-the-fly term
+    @testset "Clover term cached during a solve" begin
+        for model in (U1Nf2(Float64, iL = (8, 6), beta = 5.0, am0 = 0.2, BC = PeriodicBC, csw = 1.0),
+                      U1Nf(Float64, iL = (8, 6), beta = 5.0, am0 = [0.2, 0.3], BC = PeriodicBC, csw = 1.0))
+            LFTU1.randomize!(model)
+            am0 = model.params.am0[1]
+            si = randn(ComplexF64, 8, 6, 2)
+            so, so_cached = similar(si), similar(si)
+            gamm5Dw!(so, si, am0, model)
+            LFTU1.fill_clover_term!(model)
+            model.cF_on[] = true
+            gamm5Dw!(so_cached, si, am0, model)
+            model.cF_on[] = false
+            @test so_cached == so
+            A = LFTU1.gamm5Dw_sqr_msq_am0!(am0)
+            X, X_cached = similar(si), similar(si)
+            it = invert!(X, A, si, model.sws, model)
+            it_cached = LFTU1.invert_cached!(X_cached, A, si, model)
+            @test X_cached == X
+            @test it_cached == it
+            @test !model.cF_on[]
+            @test LFTU1.clover_cache(model) === nothing
+        end
+    end
 end

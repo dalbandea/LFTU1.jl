@@ -136,13 +136,15 @@ sampler(lftws::U1Quenched, hmcp::HMCParams) = U1quenchedHMC(lftws, hmcp)
 # ====== U1 Nf = 2 ====== #
 # ======================= #
 
-struct U1Nf2workspace{T, A <: AbstractArray, S <: AbstractSolver} <: U1Nf2
+struct U1Nf2workspace{T, A <: AbstractArray, S <: AbstractSolver, R <: AbstractArray} <: U1Nf2
     PRC::Type{T}
     U::A
     params::U1Nf2Parm
     device#::Union{KernelAbstractions.Device, ROCKernels.ROCDevice}
     kprm::KernelParm
     sws::S
+    cF::R                      # (csw/2) F̂(x), filled at the start of each solve (invert_cached!)
+    cF_on::Base.RefValue{Bool} # true only inside such a solve
 end
 
 function U1Nf2workspace(::Type{T1}, ::Type{T2}, lp::U1Nf2Parm, device, kprm, maxiter::Int64 = 10000,
@@ -153,7 +155,9 @@ function U1Nf2workspace(::Type{T1}, ::Type{T2}, lp::U1Nf2Parm, device, kprm, max
         U = custom_init
     end
     sws = CG(maxiter, tol, U)
-    return U1Nf2workspace{T1, typeof(U), typeof(sws)}(T1, U, lp, KernelAbstractions.get_backend(U), kprm, sws)
+    cF = similar(U, typeof(real(zero(eltype(U)))), lp.iL...)
+    return U1Nf2workspace{T1, typeof(U), typeof(sws), typeof(cF)}(T1, U, lp, KernelAbstractions.get_backend(U),
+                                                                  kprm, sws, cF, Ref(false))
 end
 
 function (s::Type{U1Nf2})(::Type{T1}, ::Type{T2} = complex(T1); custom_init = nothing, device = KernelAbstractions.CPU(), maxiter::Int64 = 10000, tol::Float64 = 1e-14, kwargs...) where {T1, T2}
@@ -192,7 +196,7 @@ sampler(lftws::U1Nf2, hmcp::HMCParams) = U1Nf2HMC(lftws, hmcp)
 # ======================= #
 
 
-struct U1Nfworkspace{T, A <: AbstractArray, S <: AbstractSolver} <: U1Nf
+struct U1Nfworkspace{T, A <: AbstractArray, S <: AbstractSolver, R <: AbstractArray} <: U1Nf
     PRC::Type{T}
     U::A
     params::U1NfParm
@@ -200,6 +204,8 @@ struct U1Nfworkspace{T, A <: AbstractArray, S <: AbstractSolver} <: U1Nf
     kprm::KernelParm
     rprm::Array{RHMCParm}
     sws::S
+    cF::R                      # as in U1Nf2workspace
+    cF_on::Base.RefValue{Bool}
 end
 
 function U1Nfworkspace(::Type{T1}, ::Type{T2}, lp::U1NfParm, device, kprm, rprm, maxiter::Int64 = 10000,
@@ -210,7 +216,9 @@ function U1Nfworkspace(::Type{T1}, ::Type{T2}, lp::U1NfParm, device, kprm, rprm,
         U = custom_init
     end
     sws = CG(maxiter, tol, U)
-    return U1Nfworkspace{T1, typeof(U), typeof(sws)}(T1, U, lp, KernelAbstractions.get_backend(U), kprm, rprm, sws)
+    cF = similar(U, typeof(real(zero(eltype(U)))), lp.iL...)
+    return U1Nfworkspace{T1, typeof(U), typeof(sws), typeof(cF)}(T1, U, lp, KernelAbstractions.get_backend(U),
+                                                                 kprm, rprm, sws, cF, Ref(false))
 end
 
 function (s::Type{U1Nf})(::Type{T1}, ::Type{T2} = complex(T1); ns_rat = nothing,

@@ -47,7 +47,7 @@ function invert_sources!(corrws::AbstractU1Correlator, u1ws::U1Nf2)
     S = similar(S0)
 
     ## Solve g5D S = S0 for S
-	iter = invert!(S, gamm5Dw_sqr_msq!, S0, u1ws.sws, u1ws)
+	iter = invert_cached!(S, gamm5Dw_sqr_msq!, S0, u1ws)
     gamm5Dw!(R1, S, u1ws)
 
     # Source 2
@@ -56,7 +56,7 @@ function invert_sources!(corrws::AbstractU1Correlator, u1ws::U1Nf2)
     S0[1,1,2] = one(eltype(S0))
     LFTU1.disallowscalar(u1ws.device)
 
-	iter = invert!(S, gamm5Dw_sqr_msq!, S0, u1ws.sws, u1ws)
+	iter = invert_cached!(S, gamm5Dw_sqr_msq!, S0, u1ws)
     gamm5Dw!(R2, S, u1ws)
 
     # NOTE: R1[1,1,1]-R2[1,1,2] is the chiral condensate. Checking that it has

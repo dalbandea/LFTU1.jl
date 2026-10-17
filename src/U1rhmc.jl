@@ -265,7 +265,7 @@ function R(so, si, am0, rprm::RHMCParm, U1ws::U1)
 	aux = similar(so)
 	so .= si  # this accounts for identity in partial fraction descomposition
 	for j in 1:rprm.n
-        iter = invert!(aux, gamm5Dw_sqr_musq_am0_mu!(am0, rprm.mu[j]), si, U1ws.sws, U1ws)
+        iter = invert_cached!(aux, gamm5Dw_sqr_musq_am0_mu!(am0, rprm.mu[j]), si, U1ws)
 		so .= so .+ rprm.rho[j]*aux
 	end
 	so .= rprm.r_b^(-1) * rprm.A * so

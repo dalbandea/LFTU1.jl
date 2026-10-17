@@ -141,7 +141,7 @@ export top_charge_density, top_charge_density!
 action(U1ws::U1Nf2, hmcws::AbstractHMC) = gauge_action(U1ws) + pfaction(U1ws, hmcws)
 
 function pfaction(U1ws::U1Nf2, hmcws::AbstractHMC)
-    invert!(hmcws.X, gamm5Dw_sqr_msq!, hmcws.F, U1ws.sws, U1ws)
+    invert_cached!(hmcws.X, gamm5Dw_sqr_msq!, hmcws.F, U1ws)
     return real(LinearAlgebra.dot(hmcws.X, hmcws.F))
 end
 
@@ -157,7 +157,7 @@ end
 
 function force!(U1ws::U1Nf2, hmcws::AbstractHMC)
 	# Solve DX = F for X
-    iter = invert!(hmcws.X, gamm5Dw_sqr_msq!, hmcws.F, U1ws.sws, U1ws)
+    iter = invert_cached!(hmcws.X, gamm5Dw_sqr_msq!, hmcws.F, U1ws)
 
 	# Apply gamm5D to X
     gamm5Dw!(hmcws.g5DX, hmcws.X, U1ws)
@@ -197,7 +197,7 @@ function force!(U1ws::U1Nf, hmcws::AbstractHMC)
     for j in 1:N_fermions
         for i in 1:rprm[j].n
             # X = (D†D+μ²)⁻¹ϕⱼ
-            iter = invert!(hmcws.X, gamm5Dw_sqr_musq_am0_mu!(am0[j], rprm[j].mu[i]), hmcws.F[j], U1ws.sws, U1ws)
+            iter = invert_cached!(hmcws.X, gamm5Dw_sqr_musq_am0_mu!(am0[j], rprm[j].mu[i]), hmcws.F[j], U1ws)
 
             # Apply gamm5D to X
             gamm5Dw!(hmcws.g5DX, hmcws.X, am0[j], U1ws)

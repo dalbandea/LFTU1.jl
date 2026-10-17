@@ -213,7 +213,7 @@ function generate_pseudofermion!(F, am0, rprm::RHMCParm, U1ws::U1Nf, hmcws::Abst
         # ϕⱼ = (D†D+ν²)⁻¹ϕⱼ
         aux_F .= F
         # CG(F, U, aux_F, am0, rprm.nu[i], CGmaxiter, CGtol, gamm5Dw_sqr_musq, prm, kprm)
-        iter = invert!(F, gamm5Dw_sqr_musq_am0_mu!(am0, rprm.nu[i]), aux_F, U1ws.sws, U1ws)
+        iter = invert_cached!(F, gamm5Dw_sqr_musq_am0_mu!(am0, rprm.nu[i]), aux_F, U1ws)
         # ϕⱼ = (γD-iν)ϕⱼ
         aux_F .= F
         gamm5Dw!(F, aux_F, am0, U1ws)
@@ -234,7 +234,7 @@ function MultiCG(so, si, am0, rprm::RHMCParm, U1ws::U1)
 	aux = similar(so)
 	so .= si  # this accounts for identity in partial fraction descomposition
 	for j in 1:rprm.n
-        iter = invert!(aux, gamm5Dw_sqr_musq_am0_mu!(am0, rprm.mu[j]), si, U1ws.sws, U1ws)
+        iter = invert_cached!(aux, gamm5Dw_sqr_musq_am0_mu!(am0, rprm.mu[j]), si, U1ws)
 		so .= so .+ rprm.rho[j]*aux
 	end
 

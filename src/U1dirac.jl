@@ -17,9 +17,15 @@
     0.25 * imag( plaquette(U, i1,  i2,  iu1, iu2) + plaquette(U, id1, i2,  i1, iu2) +
                  plaquette(U, i1,  id2, iu1, i2 ) + plaquette(U, id1, id2, i1, i2 ) )
 
+# (csw/2) F̂ at (i1, i2): from the links (cF = nothing), or read from the array cF filled by
+# fill_clover_term! with this same expression, so that both give the same bits
+@inline clover_term(::Nothing, U, csw, i1, i2, iu1, iu2, id1, id2) =
+    0.5 * csw * clover_field(U, i1, i2, iu1, iu2, id1, id2)
+@inline clover_term(cF, U, csw, i1, i2, iu1, iu2, id1, id2) = @inbounds cF[i1,i2]
+
 # so = γ₅D si at site (i1, i2), given its neighbours (iu = up, id = down). Shared by the
 # KernelAbstractions kernel (GPU) and the plain CPU loop, so both compute the same expressions.
-@inline function g5D_site!(so, U, si, am0, csw, i1, i2, iu1, iu2, id1, id2)
+@inline function g5D_site!(so, U, si, am0, csw, cF, i1, i2, iu1, iu2, id1, id2)
     @inbounds begin
         A = 0.5 * ( U[i1,i2,1] * (si[iu1,i2,1] - si[iu1,i2,2]) +
                     conj(U[id1,i2,1])*(si[id1,i2,1] + si[id1,i2,2]) )
@@ -39,16 +45,16 @@
         so[i1,i2,2] = -(2.0+am0) * si[i1,i2,2] - A2 - B2
 
         if !iszero(csw)
-            cF = 0.5 * csw * clover_field(U, i1, i2, iu1, iu2, id1, id2)
-            so[i1,i2,1] += cF * si[i1,i2,1]
-            so[i1,i2,2] += cF * si[i1,i2,2]
+            c = clover_term(cF, U, csw, i1, i2, iu1, iu2, id1, id2)
+            so[i1,i2,1] += c * si[i1,i2,1]
+            so[i1,i2,2] += c * si[i1,i2,2]
         end
     end
     return nothing
 end
 
 # Returns so = γ₅D si in-place.
-KernelAbstractions.@kernel function U1gamm5Dw!(so, U, si, am0, csw, Nx, Ny)
+KernelAbstractions.@kernel function U1gamm5Dw!(so, U, si, am0, csw, cF, Nx, Ny)
 
     i1, i2 = @index(Global, NTuple)
 
@@ -58,19 +64,19 @@ KernelAbstractions.@kernel function U1gamm5Dw!(so, U, si, am0, csw, Nx, Ny)
     id1 = mod1(i1-1, Nx)
     id2 = mod1(i2-1, Ny)
 
-    g5D_site!(so, U, si, am0, csw, i1, i2, iu1, iu2, id1, id2)
+    g5D_site!(so, U, si, am0, csw, cF, i1, i2, iu1, iu2, id1, id2)
 end
 
 # The same on the CPU as a plain loop: no index reconstruction from linear indices, no task
 # launches, no allocations (on small lattices these dominated the cost of the kernel).
-function U1gamm5Dw_cpu!(so, U, si, am0, csw, Nx, Ny)
+function U1gamm5Dw_cpu!(so, U, si, am0, csw, cF, Nx, Ny)
     for i2 in 1:Ny
         iu2 = ifelse(i2 == Ny, 1, i2 + 1)
         id2 = ifelse(i2 == 1, Ny, i2 - 1)
         for i1 in 1:Nx
             iu1 = ifelse(i1 == Nx, 1, i1 + 1)
             id1 = ifelse(i1 == 1, Nx, i1 - 1)
-            g5D_site!(so, U, si, am0, csw, i1, i2, iu1, iu2, id1, id2)
+            g5D_site!(so, U, si, am0, csw, cF, i1, i2, iu1, iu2, id1, id2)
         end
     end
     return nothing
@@ -79,14 +85,56 @@ end
 function U1gamm5Dw_dispatch!(so, U, si, am0, U1ws)
     lp = U1ws.params
     csw = clover_csw(lp)
+    cF = clover_cache(U1ws)
     if U1ws.device isa KernelAbstractions.CPU
-        U1gamm5Dw_cpu!(so, U, si, am0, csw, lp.iL[1], lp.iL[2])
+        U1gamm5Dw_cpu!(so, U, si, am0, csw, cF, lp.iL[1], lp.iL[2])
     else
-        U1gamm5Dw!(U1ws.device)(so, U, si, am0, csw, lp.iL[1], lp.iL[2],
+        U1gamm5Dw!(U1ws.device)(so, U, si, am0, csw, cF, lp.iL[1], lp.iL[2],
                                 ndrange=(lp.iL[1], lp.iL[2]), workgroupsize=U1ws.kprm.threads)
         synchronize(U1ws.device)
     end
     return nothing
+end
+
+# Clover term computed once per solve. F̂(x) costs about as much as the rest of γ₅D, and a CG
+# applies γ₅D hundreds of times with the same links. invert_cached! fills U1ws.cF and switches
+# it on for the length of the solve only, so every other application of γ₅D (after the links
+# change: MD steps, windings, I/O, g5D_sparse) computes F̂ from the links as before.
+clover_cache(U1ws) = nothing
+clover_cache(U1ws::Union{U1Nf2workspace,U1Nfworkspace}) = U1ws.cF_on[] ? U1ws.cF : nothing
+
+KernelAbstractions.@kernel function U1clover_term!(cF, U, csw, Nx, Ny)
+
+    i1, i2 = @index(Global, NTuple)
+
+    iu1 = mod(i1, Nx) + 1
+    iu2 = mod(i2, Ny) + 1
+
+    id1 = mod1(i1-1, Nx)
+    id2 = mod1(i2-1, Ny)
+
+    @inbounds cF[i1,i2] = clover_term(nothing, U, csw, i1, i2, iu1, iu2, id1, id2)
+end
+
+function fill_clover_term!(U1ws::Union{U1Nf2workspace,U1Nfworkspace})
+    lp = U1ws.params
+    U1clover_term!(U1ws.device)(U1ws.cF, U1ws.U, clover_csw(lp), lp.iL[1], lp.iL[2],
+                                ndrange=(lp.iL[1], lp.iL[2]), workgroupsize=U1ws.kprm.threads)
+    synchronize(U1ws.device)
+    return nothing
+end
+
+# invert!(so, A, si, U1ws.sws, U1ws) with the clover term of U1ws.U cached during the solve
+invert_cached!(so, A, si, U1ws) = invert!(so, A, si, U1ws.sws, U1ws)
+function invert_cached!(so, A, si, U1ws::Union{U1Nf2workspace,U1Nfworkspace})
+    iszero(clover_csw(U1ws.params)) && return invert!(so, A, si, U1ws.sws, U1ws)
+    fill_clover_term!(U1ws)
+    U1ws.cF_on[] = true
+    try
+        return invert!(so, A, si, U1ws.sws, U1ws)
+    finally
+        U1ws.cF_on[] = false
+    end
 end
 
 # Sparse matrix of γ₅D at mass am0, with the (x, t, spin) column-major ordering of the fields. The
@@ -107,7 +155,7 @@ function g5D_sparse(U1ws::Union{U1Nf,U1Quenched,U1Nf2}, am0)
         sites = unique(((y1, y2), (mod1(y1+1, L), y2), (mod1(y1-1, L), y2),
                         (y1, mod1(y2+1, T)), (y1, mod1(y2-1, T))))
         for (x1, x2) in sites
-            g5D_site!(so, U, si, am0, csw, x1, x2, mod1(x1+1, L), mod1(x2+1, T),
+            g5D_site!(so, U, si, am0, csw, nothing, x1, x2, mod1(x1+1, L), mod1(x2+1, T),
                       mod1(x1-1, L), mod1(x2-1, T))
             for s in 1:2
                 iszero(so[x1,x2,s]) && continue
