@@ -47,6 +47,17 @@ let
         @test_throws ErrorException gamma_matrix("G0G5")
     end
 
+    @testset "Sparse-LU inverse against the dense inverse" begin
+        for csw in (0.0, 1.0)
+            L, T = 6, 8
+            model = U1Nf2(Float64, iL = (L, T), beta = 2.0, am0 = 0.2, BC = PeriodicBC, csw = csw)
+            LFTU1.randomize!(model)
+            Qi = g5D_inverse(model, 0.2)
+            Qd = inv(Hermitian(Matrix(g5D_sparse(model, 0.2))))
+            @test maximum(abs, reshape(Qi, 2L*T, 2L*T) .- Qd) < 1e-13 * maximum(abs, Qd)
+        end
+    end
+
     @testset "f_P and f_A against the PCAC contractions" begin
         for csw in (0.0, 1.0)
             model = U1Nf2(Float64, iL = (6, 8), beta = 2.0, am0 = 0.2, BC = PeriodicBC, csw = csw)
