@@ -12,9 +12,9 @@ stride = 1          # default 1
 # masses = [[0.02, 0.05], [0.03, 0.06]]   # one list per csw
 
 ["Correlators"]
-source = ["G5"]
-sink = ["G5", "G2G5"]           # PP and A0 P, for the PCAC mass
-pairs = "all"                   # every sink with every source; "diagonal": i-th sink with i-th source
+sink = ["G5", "G0G5", "G0G5"]   # PP, A0 P (PCAC mass) and A0 A0 (f_pi); G0 = G2 is time
+source = ["G5", "G5", "G0G5"]
+pairs = "diagonal"              # default: i-th sink with i-th source; "all": every sink with every source
 loops = ["Id", "G1", "G2", "G5"]
 
 ["Output"]          # optional

@@ -1,7 +1,8 @@
 # Two-point functions of local bilinears ψ̄₁Γψ₂ (sink) and ψ̄₂Γ'ψ₁ (source) with any Γ, Γ', and the
 # disconnected loops Σ_{x₁} tr[Γ S(x,x)], from the exact inverse of γ₅D averaged over all source
 # positions. Contractions, normalization and signs: src/U1twopt.jl. Γ names: Id, or products of
-# G1, G2, G5 (time is direction 2, so A₀ = G2G5).
+# G0, G1, G2, G5 (time is direction 2, so G0 = G2 and A₀ = G0G5). By default the i-th sink goes
+# with the i-th source (pairs = "diagonal"); pairs = "all" gives every sink with every source.
 #
 # Valence quarks: by default those of the sea (csw and am0 from the header of a U1Nf2 file); the
 # infile may instead give lists of csw and masses, which is required for U1Quenched files. The
@@ -68,7 +69,7 @@ valence = [U1Nf2(Float64, iL = (L, T), beta = model.params.beta, am0 = 0.0,
 crs = pdata["Correlators"]
 sources = get(crs, "source", String[])
 sinks = get(crs, "sink", String[])
-pairs = get(crs, "pairs", "all")
+pairs = get(crs, "pairs", "diagonal")
 if pairs == "all"
     pairlist = [(snk, src) for src in sources for snk in sinks]
 elseif pairs == "diagonal"

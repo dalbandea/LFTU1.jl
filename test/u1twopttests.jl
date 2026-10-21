@@ -43,8 +43,10 @@ let
         @test gamma_matrix("G2G5") ≈ im*g1
         @test gamma_matrix("G1G5") ≈ -im*g2
         @test gamma_matrix("G5G5") ≈ I(2)
+        @test gamma_matrix("G0") == g2
+        @test gamma_matrix("G0G5") == gamma_matrix("G2G5")
         @test_throws ErrorException gamma_matrix("G3")
-        @test_throws ErrorException gamma_matrix("G0G5")
+        @test_throws ErrorException gamma_matrix("G0G")
     end
 
     @testset "Sparse-LU inverse against the dense inverse" begin

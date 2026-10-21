@@ -8,7 +8,7 @@
 #   tr[Γ S Γ' S(y,x)] = tr[(γ₅Γ) G (γ₅Γ') G†] = Σ (γ₅Γ)_{βα} (γ₅Γ')_{ss'} X_t[α,β,s,s'],
 # with the spin tensor X_t[α,β,s,s'] = (1/LT) Σ G_{αs} conj(G_{βs'}). X is computed once per
 # configuration and mass; every pair (Γ, Γ') is then a contraction of 16 numbers per t.
-# Γ = Γ' = γ₅ gives f_P = Σ tr[SS†], and Γ = γ₂γ₅ (time is direction 2), Γ' = γ₅ gives
+# Γ = Γ' = γ₅ gives f_P = Σ tr[SS†], and Γ = γ₀γ₅ = γ₂γ₅ (time is direction 2), Γ' = γ₅ gives
 # f_A = 2 Σ Im(SS†)₁₂ (main/Quenched/quenched-pcac.jl).
 #
 # Disconnected loops, for one flavour: L_Γ(t) = Σ_{x₁} tr[Γ S(x,x)] = Σ_{x₁} tr[(γ₅Γ) G(x,x)] at
@@ -16,15 +16,16 @@
 
 const PAULI = Dict('1' => ComplexF64[0 1; 1 0],
                    '2' => ComplexF64[0 -im; im 0],
+                   '0' => ComplexF64[0 -im; im 0],     # time is direction 2: γ₀ = γ₂
                    '5' => ComplexF64[1 0; 0 -1])
 
-# Spin matrix from its name: "Id", or a product of G1, G2, G5 (γ₁ = σˣ, γ₂ = σʸ, γ₅ = σᶻ),
-# e.g. "G2G5" = γ₂γ₅ = A₀.
+# Spin matrix from its name: "Id", or a product of G0, G1, G2, G5 (γ₁ = σˣ, γ₂ = γ₀ = σʸ,
+# γ₅ = σᶻ), e.g. "G0G5" = "G2G5" = γ₀γ₅ = A₀.
 function gamma_matrix(name::AbstractString)
     M = ComplexF64[1 0; 0 1]
     name == "Id" && return M
-    occursin(r"^(G[125])+$", name) ||
-        Base.error("Unknown gamma structure \"$name\": use Id or products of G1, G2, G5 (e.g. G2G5)")
+    occursin(r"^(G[0125])+$", name) ||
+        Base.error("Unknown gamma structure \"$name\": use Id or products of G0, G1, G2, G5 (e.g. G0G5)")
     for c in name[2:2:end]
         M = M * PAULI[c]
     end
