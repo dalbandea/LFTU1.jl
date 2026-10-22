@@ -20,3 +20,4 @@ loops = ["Id", "G1", "G2", "G5"]
 ["Output"]          # optional
 # dir = "..."       # default <ensemble dir>/2pt/c<start>-<end>
 blas_threads = 1
+continue = false    # true: go on from the last complete configuration of an interrupted run

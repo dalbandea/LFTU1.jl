@@ -3,6 +3,8 @@
 # positions. Contractions, normalization and signs: src/U1twopt.jl. Γ names: Id, or products of
 # G0, G1, G2, G5 (time is direction 2, so G0 = G2 and A₀ = G0G5). By default the i-th sink goes
 # with the i-th source (pairs = "diagonal"); pairs = "all" gives every sink with every source.
+# With continue = true in ["Output"], an interrupted measurement goes on from its last complete
+# configuration, in the same files.
 #
 # Valence quarks: by default those of the sea (csw and am0 from the header of a U1Nf2 file); the
 # infile may instead give lists of csw and masses, which is required for U1Quenched files. The
@@ -95,8 +97,42 @@ for (ic, c) in enumerate(csws), m in masses[ic]
     append!(outfiles, [cfname(snk, src, c, m) for (snk, src) in pairlist])
     append!(outfiles, [lfname(g, c, m) for g in loopnames])
 end
+# Resume (["Output"] continue = true): the last "CONFIG <i> done" of log.txt is the last complete
+# configuration. Every file is cut back to it, since a killed run may have written the next one to
+# some files only, and the measurement goes on from the next configuration.
+resume = get(get(pdata, "Output", Dict()), "continue", false)
 existing = filter(isfile, outfiles)
-isempty(existing) || error("Output files exist already, e.g. $(existing[1]): remove them or choose another dir")
+resuming = resume && !isempty(existing)
+first_cfg = start
+if resuming
+    length(existing) == length(outfiles) ||
+        error("continue = true: only some of the output files exist in $outdir")
+    logfile = joinpath(outdir, "log.txt")
+    done = isfile(logfile) ?
+        [parse(Int, m[1]) for m in eachmatch(r"CONFIG (\d+) done", read(logfile, String))] : Int[]
+    last_done = isempty(done) ? start - stride : done[end]
+    expected = collect(start:stride:last_done)
+    for f in outfiles
+        nfields = f == qfname ? 2 : 2T + 1
+        keep = String[]
+        for l in readlines(f)
+            fields = split(l, ",")
+            id = tryparse(Int, fields[1])
+            if startswith(l, "#") || (length(fields) == nfields && id !== nothing && id <= last_done)
+                push!(keep, l)
+            end
+        end
+        ids = [parse(Int, split(l, ",")[1]) for l in keep if !startswith(l, "#")]
+        ids == expected || error("continue = true: $f does not hold exactly configurations $start:$stride:$last_done")
+        open(f * ".tmp", "w") do io
+            foreach(l -> println(io, l), keep)
+        end
+        mv(f * ".tmp", f, force = true)
+    end
+    first_cfg = last_done + stride
+else
+    isempty(existing) || error("Output files exist already, e.g. $(existing[1]): remove them, choose another dir, or set continue = true in [\"Output\"]")
+end
 
 # Γ as text, e.g. [0 i; i 0]
 fmt(z) = z == 0 ? "0" : z == 1 ? "1" : z == -1 ? "-1" : z == im ? "i" : z == -im ? "-i" : string(z)
@@ -105,23 +141,27 @@ colstr = "columns: config, Re(0..$(T-1)), Im(0..$(T-1))"
 
 mkpath(outdir)
 cp(infile, joinpath(outdir, basename(infile)), force = true)
-for (ic, c) in enumerate(csws), m in masses[ic]
-    for (snk, src) in pairlist
-        open(cfname(snk, src, c, m), "w") do io
-            println(io, "# C(t) = (1/LT) Σ tr[Γsnk S(x,y) Γsrc S(y,x)], t = t_x - t_y; ",
-                    "Γsnk = $snk = $(mstr(Γ[snk])), Γsrc = $src = $(mstr(Γ[src])); $colstr")
+function write_headers()
+    for (ic, c) in enumerate(csws), m in masses[ic]
+        for (snk, src) in pairlist
+            open(cfname(snk, src, c, m), "w") do io
+                println(io, "# C(t) = (1/LT) Σ tr[Γsnk S(x,y) Γsrc S(y,x)], t = t_x - t_y; ",
+                        "Γsnk = $snk = $(mstr(Γ[snk])), Γsrc = $src = $(mstr(Γ[src])); $colstr")
+            end
         end
-    end
-    for g in loopnames
-        open(lfname(g, c, m), "w") do io
-            println(io, "# L(t) = Σ_x1 tr[Γ S(x,x)], t = time slice 1..$T; Γ = $g = $(mstr(Γ[g])); $colstr")
+        for g in loopnames
+            open(lfname(g, c, m), "w") do io
+                println(io, "# L(t) = Σ_x1 tr[Γ S(x,x)], t = time slice 1..$T; Γ = $g = $(mstr(Γ[g])); $colstr")
+            end
         end
     end
 end
+resuming || write_headers()
 
 logio = open(joinpath(outdir, "log.txt"), "a+")
 global_logger(SimpleLogger(logio))
 @info "TWO-POINT FUNCTIONS $(now())" ensfile model.params start finish stride csws masses pairlist loopnames
+resuming && @info "RESUMING from configuration $first_cfg"
 
 function write_line(file, i, v)
     open(file, "a") do io
@@ -131,10 +171,10 @@ end
 
 X = zeros(ComplexF64, T, 2, 2, 2, 2)
 
-# read_cnfg_n counts from the current position: configuration `start`, then `stride` at a time
-LFTSampling.read_cnfg_n(fb, start, model)
-for i in start:stride:finish
-    i > start && LFTSampling.read_cnfg_n(fb, stride, model)
+# read_cnfg_n counts from the current position: configuration `first_cfg`, then `stride` at a time
+first_cfg <= finish && LFTSampling.read_cnfg_n(fb, first_cfg, model)
+for i in first_cfg:stride:finish
+    i > first_cfg && LFTSampling.read_cnfg_n(fb, stride, model)
     open(qfname, "a") do io
         println(io, i, ",", top_charge(model))
     end
